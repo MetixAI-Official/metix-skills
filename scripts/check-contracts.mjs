@@ -129,30 +129,47 @@ for (const file of publishedFiles) {
 // agent to raw HTTP, so it handles the key itself, for the two most expensive
 // routes on the API, and it is phrased as a prohibition, so the agent will not
 // try the tool it already holds.
-const mcpConfigPath = path.join(repoRoot, "../mira-api/app/config/mcp_config.py");
-if (fs.existsSync(mcpConfigPath)) {
-  const config = fs.readFileSync(mcpConfigPath, "utf8");
+const mcpPublishedPath = path.join(repoRoot, "../mira-api/app/mcp_server/published.py");
+if (fs.existsSync(mcpPublishedPath)) {
+  const config = fs.readFileSync(mcpPublishedPath, "utf8");
   const allowlist = /PUBLIC_MCP_OPERATION_IDS\s*=\s*\(([\s\S]*?)\n\)/.exec(config);
   if (!allowlist) {
-    fail("mcp_config.py no longer names PUBLIC_MCP_OPERATION_IDS, so tool claims were not checked");
+    fail("mcp_server/published.py no longer names PUBLIC_MCP_OPERATION_IDS, so tool claims were not checked");
   } else {
     const served = new Set([...allowlist[1].matchAll(/"(metix_[a-z_]+)"/g)].map((m) => m[1]));
-    // A skill that names both contact routes is teaching them, not pointing at
-    // the skill that does: metix-company-search and metix-job-search name only
-    // unlock, in one sentence that hands off. The teaching skills have to name
-    // the tools, and no skill may deny them.
+    // A skill that teaches routes the MCP server already exposes (people, jobs,
+    // companies, contact) must never tell an agent there are no MCP tools for
+    // them; a skill whose routes are genuinely REST only (such as the
+    // Experimental research datasets while their tools are off the allowlist)
+    // is checked against its own routes instead.
     const pairs = [
       ["/v1/contact/unlock", "metix_unlock_contacts"],
       ["/v1/contact/probe", "metix_probe_contacts"],
     ];
-    const denials = [/no MCP tool/i, /REST only/i, /reach them over HTTP/i];
+    const researcherTools = [
+      "metix_query_researchers",
+      "metix_get_researchers",
+      "metix_query_papers",
+      "metix_get_papers",
+      "metix_query_institutions",
+      "metix_get_institutions",
+    ];
+    const denials = [/no MCP tool/i, /REST[- ]only/i, /reach them over HTTP/i];
     for (const skillDir of skillDirs) {
       const file = path.join(skillDir, "SKILL.md");
       if (!fs.existsSync(file)) continue;
       const text = fs.readFileSync(file, "utf8");
       const relative = path.relative(repoRoot, file);
-      for (const denial of denials) {
-        if (denial.test(text)) fail(`${relative}: says ${denial}, and the server serves a tool for every contact route`);
+      const skillName = path.basename(skillDir);
+      // Skills that talk about the Experimental research routes may accurately
+      // note they are REST only while none of the six research tools is served.
+      const researchRestOnly =
+        (skillName === "metix-researcher-search" || skillName === "metix-platform-assistant") &&
+        researcherTools.every((tool) => !served.has(tool));
+      if (!researchRestOnly) {
+        for (const denial of denials) {
+          if (denial.test(text)) fail(`${relative}: says ${denial}, and the server serves a tool for every published route here`);
+        }
       }
       const teaches = pairs.every(([route]) => text.includes(route));
       if (!teaches) continue;

@@ -91,7 +91,7 @@ Keep it out of source control and out of anything browser-visible.
 | `metix-people-search` | Finding profiles, and turning the ids into full records. |
 | `metix-company-search` | Organization lists and company records. |
 | `metix-job-search` | Active postings as a hiring-demand signal. |
-| `metix-researcher-search` | Researchers found by what they published, with their papers and institutions. Rolling out; see the skill. |
+| `metix-researcher-search` | Researchers found by what they published, with their papers and institutions. Experimental, REST only. |
 
 Contact details are part of `metix-people-search`: once you have a profile, one
 call returns a personal email, a work email or a phone number for it. It is

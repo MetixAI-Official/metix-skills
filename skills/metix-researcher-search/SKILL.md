@@ -11,13 +11,13 @@ records. A researcher search can also ask "has at least one paper matching
 these conditions" through `has_paper`, which is how you find people by what
 they actually work on.
 
-These routes are new and not yet in `GET /contract`, the docs or the MCP tool
-list. Until the contract lists `researcher`, `paper` and `institution` under
-`querySpecByEntity`, the field list at the end of this file is the reference;
-once it does, the contract wins. Call them with HTTPS requests as shown below.
-Any API key works. A `503` with `error_code` `service_unavailable` means the
-data is not available right now: stop and tell the user, and do not try other
-paths.
+**Experimental, REST only.** These routes carry `maturity: experimental` in
+`GET /contract` while we collect reports and stabilise them. The routes, field
+names and prices are the contract; what can still move is the data under them
+and the ranking. There are no MCP tools for them yet, so call them with HTTPS
+requests under the same key. A `503` with `error_code` `service_unavailable`
+means the data is temporarily unavailable: retry with bounded backoff or tell
+the user, and do not try other paths.
 
 ## Resources
 
@@ -30,12 +30,18 @@ API     https://mira-api.metix.ai
         POST /entity/v1/papers/detail-by-id        paper_ids (1 to 100), _source
         POST /entity/v1/institutions/detail-by-id  institution_ids (1 to 100), _source
         GET /version            deployed version and contract hash (free)
-        GET /contract           field names, operators, limits (free, no key needed)
+        GET /contract           field names, operators, closed values, limits (free, no key needed)
         GET /auth/key/status    key state and remaining API Credits (free)
         GET /docs               tutorial catalog; add .md to any page for Markdown
-        /mcp                    MCP endpoint, same key
+        /mcp                    MCP endpoint, same key (people, jobs, companies, contact only)
 
-Docs    https://mira-api.metix.ai/docs/api/query-spec.md
+Docs    https://mira-api.metix.ai/docs/api/researchers.md
+        https://mira-api.metix.ai/docs/api/researchers/record.md
+        https://mira-api.metix.ai/docs/api/papers.md
+        https://mira-api.metix.ai/docs/api/papers/record.md
+        https://mira-api.metix.ai/docs/api/institutions.md
+        https://mira-api.metix.ai/docs/api/institutions/record.md
+        https://mira-api.metix.ai/docs/api/query-spec.md
         https://mira-api.metix.ai/docs/reference/errors.md
         https://mira-api.metix.ai/docs/credits.md
         https://mira-api.metix.ai/docs/api/people.md
@@ -45,23 +51,26 @@ Docs    https://mira-api.metix.ai/docs/api/query-spec.md
         https://platform.metix.ai/llms.txt
 ```
 
-The query grammar (`all`, `any`, `not`, one operator per leaf) is the one on
-`/docs/api/query-spec.md`. There is no docs page for these three datasets yet.
+The same pages are rendered for people at `https://platform.metix.ai/docs`.
 
 ## How to call
 
-1. Build `where` from the fields at the end of this file. The list is closed;
-   a name outside it is refused with `unsupported_query_field`, and that
-   refusal lists the fields that do exist. Free-text fields take `match`;
-   exact fields take `eq` or `in` with the whole value; numbers and dates also
-   take `gte`, `gt`, `lte` and `lt`.
+1. `GET /contract` (or MCP `metix_get_contract`). Build `where` from
+   `querySpecByEntity.researcher`, `querySpecByEntity.paper` and
+   `querySpecByEntity.institution`. The field lists are closed; a name outside
+   the list is refused with `unsupported_query_field`. Use the operators
+   `fieldOperators` lists for each field and the values `closedValues` lists
+   for `fields`, paper `field` and `type`, and institution `type` (values
+   outside those closed lists are refused with `query_spec`).
 2. Search. Always send `size`: without it a search returns 100 ids and is
    charged for 100. The response has the ids, `total` (an exact integer below
    100000, otherwise the string `"100000+"`), and `next` while more pages
    remain.
 3. `POST` up to 100 of those ids to the matching detail route. Name the fields
-   you need in `_source`. A few fields are left out of the default record and
-   come back only when named; they are marked below.
+   you need in `_source`. `recordFields` in the contract (and each `/record.md`
+   page) marks which fields are returned only on request: on researchers,
+   `aliases`, `recent_since` and `citations_by_year`; on papers, `abstract` and
+   `authors.institution_ids`.
 4. On a 4xx, switch on `error_code`; `msg` says what to change. For the full
    explanation, fetch `docs_url` with `.md` added to the path:
    `https://platform.metix.ai/docs/reference/errors#query-refusals` becomes
@@ -100,8 +109,8 @@ the request unchanged apart from `size`.
 least one of their papers meets all of the conditions. The response adds
 `matched_papers`: how many matching papers each person has, in the order of
 `researcher_ids`. With the default `order_by` the results are ranked by that
-count; with another `order_by` (`h_index`, `citations`, ...) they are ranked
-by that instead, and `matched_papers` is still returned.
+count; with another `order_by` (`h_index`, `citations`, `h_index_recent`, ...)
+they are ranked by that instead, and `matched_papers` is still returned.
 
 - `has_paper` is either the whole `where` or one direct condition of the
   top-level `all`, at most once. It cannot sit inside `any`, `not` or another
@@ -171,10 +180,9 @@ People at MIT since 2022 who wrote about KV caching:
   "transformer" does not find a paper titled "Attention Is All You Need". Put
   the phrasings a field actually uses in one `any`. Chinese, Japanese and
   Korean text matches as a phrase.
-- **Exact values must be exact.** `fields` and `type` match the whole value
-  including case, from the lists below. A value that is not on the list is not
-  refused; it matches nothing. A `total` of 0 on such a field usually means a
-  misspelled value.
+- **Closed lists are checked.** `fields`, paper `field` and `type`, and
+  institution `type` take only the values in `closedValues` (case-sensitive);
+  anything else is refused with `query_spec` listing the allowed values.
 - **Venues are written many ways.** `venue` is the source's own text, so one
   conference has many spellings ("NeurIPS", "Neural Information Processing
   Systems", "Advances in Neural Information Processing Systems"). Use `any`.
@@ -189,8 +197,9 @@ People at MIT since 2022 who wrote about KV caching:
   and `last_year` per institution, before stating where someone works.
 - **Metrics come from two sources.** `metrics_source` is `google_scholar`,
   `openalex` or `none`, and the two count differently. Do not compare an
-  h-index across sources or present one as the other. The `_5y` figures
-  come from Google Scholar only and count from the year in `recent_since`.
+  h-index across sources or present one as the other. The `*_recent` figures
+  (`citations_recent`, `h_index_recent`, `i10_index_recent`) come from Google
+  Scholar's Recent column only and count from the year in `recent_since`.
 - **Bound the years.** A few records carry implausible years, so when you
   filter or sort on `last_paper_year` or a paper's `year`, add an upper bound of
   the current year. Records show such years as null.
@@ -199,11 +208,9 @@ People at MIT since 2022 who wrote about KV caching:
 
 ## Same name, different thing
 
-These are not refused when mixed up; they quietly return 0 or a wrong reading.
-
 - `fields` on a researcher is a list; `field` on a paper is one value. Both use
-  the research fields below.
-- `type` on a paper and `type` on an institution are different value lists.
+  the same 26 research fields in `closedValues`.
+- `type` on a paper and `type` on an institution are different closed lists.
 - `dblp_key` is a person key (`homepages/...`) on a researcher and a record key
   (`conf/...`, `journals/...`) on a paper. `openalex_id` is an OpenAlex author,
   work or institution id depending on the dataset.
@@ -237,66 +244,3 @@ API Credits are charged in the same result bands as company and job search:
 a query costs one Credit per 25 ids returned, a detail call one per 5 records
 found. `has_paper` costs nothing extra. Refusals, empty searches and ids not
 found are free. One id per request is the expensive way to walk a set; batch.
-
-## Fields, until the contract lists them
-
-**Researcher** (`/v1/researchers/query`)
-
-- Free text: `name`, `headline`, `interests`, `topics`,
-  `latest_affiliation.institution.name`.
-- Exact: `fields` (one of the research fields below),
-  `latest_affiliation.country` (English name or two-letter code),
-  `latest_affiliation.institution.id` (an institution id), `google_scholar_id`,
-  `dblp_key`, `openalex_id`, `orcid`, `homepage`.
-- Numbers: `h_index`, `i10_index`, `citations`, `paper_count`,
-  `last_paper_year`, `h_index_5y`, `i10_index_5y`, `citations_5y`.
-- One institution stint, grouped by `has_affiliation`:
-  `affiliations.institution.id`, `affiliations.institution.name`,
-  `affiliations.country`, `affiliations.first_year`, `affiliations.last_year`,
-  `affiliations.paper_count`.
-- Papers, through `has_paper`: any paper field.
-- `order_by`: `relevance` (the default), `h_index`, `citations`, `paper_count`,
-  `last_paper_year`, `h_index_5y`, `citations_5y`. All sort from high to low,
-  with missing values last.
-- Left out of the record unless named in `_source`: `aliases` (some are whole
-  bylines that include co-authors), `recent_since`, `citations_by_year`.
-
-**Paper** (`/v1/papers/query`)
-
-- Free text: `title` (`eq` compares the whole title, ignoring case and
-  punctuation), `abstract`, `keywords`, `topics`, `venue`, `publisher`.
-- Exact: `field` (one of the research fields below), `type` (below), `doi` (any
-  case), `arxiv_id`, `openalex_id`, `dblp_key`, `researcher_ids` (a researcher
-  id).
-- Numbers and dates: `year`, `citations`, `published_date` (`YYYY-MM-DD`).
-- One byline entry, grouped by `has_author`: `authors.name`,
-  `authors.researcher.id`, `authors.institution_ids` (institution ids).
-- `order_by`: `relevance`, `citations`, `year`, `published_date`.
-- Left out of the record unless named in `_source`: `abstract`,
-  `authors.institution_ids`.
-
-**Institution** (`/v1/institutions/query`)
-
-- Free text: `name`, `aliases`, `city`.
-- Exact: `acronyms` (case does not matter), `country` (English name or
-  two-letter code), `type` (below), `ror` (the bare ROR id such as
-  `042nb2s44`, or the full ROR link), `openalex_id`.
-
-**Values**
-
-- Research fields: Agricultural and Biological Sciences; Arts and Humanities;
-  Biochemistry, Genetics and Molecular Biology; Business, Management and
-  Accounting; Chemical Engineering; Chemistry; Computer Science; Decision
-  Sciences; Dentistry; Earth and Planetary Sciences; Economics, Econometrics and
-  Finance; Energy; Engineering; Environmental Science; Health Professions;
-  Immunology and Microbiology; Materials Science; Mathematics; Medicine;
-  Neuroscience; Nursing; Pharmacology, Toxicology and Pharmaceutics; Physics
-  and Astronomy; Psychology; Social Sciences; Veterinary.
-- Paper `type`: `article`, `conference-paper`, `preprint`, `book-chapter`,
-  `dissertation`, `conference-abstract`, `review`, `dataset`, `book`,
-  `data-paper`, `letter`, `software-paper`.
-- Institution `type`: `education`, `company`, `government`, `nonprofit`,
-  `healthcare`, `facility`, `archive`, `funder`, `other`.
-
-Limits: up to 64 conditions and 6 levels of nesting per `where`; `in` takes up
-to 100 ids; `size` from 1 to 10000; detail takes 1 to 100 ids per call.

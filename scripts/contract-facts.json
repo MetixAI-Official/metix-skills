@@ -46,6 +46,36 @@
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "found"
     },
+    "/v1/researchers/query": {
+      "formula": "ceil(successful_result_count / 25)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "researcher_ids"
+    },
+    "/entity/v1/researchers/detail-by-id": {
+      "formula": "ceil(successful_record_count / 5)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "found"
+    },
+    "/v1/papers/query": {
+      "formula": "ceil(successful_result_count / 25)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "paper_ids"
+    },
+    "/entity/v1/papers/detail-by-id": {
+      "formula": "ceil(successful_record_count / 5)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "found"
+    },
+    "/v1/institutions/query": {
+      "formula": "ceil(successful_result_count / 25)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "institution_ids"
+    },
+    "/entity/v1/institutions/detail-by-id": {
+      "formula": "ceil(successful_record_count / 5)",
+      "chargeOn": "2xx_with_non_empty_result",
+      "resultPath": "found"
+    },
     "/version": {
       "chargeOn": "never",
       "priceVersion": false
