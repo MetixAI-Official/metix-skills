@@ -1,5 +1,5 @@
 {
-  "priceVersion": "usage-pricing-v2026-09-20",
+  "priceVersion": "usage-pricing-v2026-11-30",
   "endpoints": {
     "/v1/people-search": {
       "formula": "5 + ceil(successful_result_count / 25)",
@@ -47,32 +47,32 @@
       "resultPath": "found"
     },
     "/v1/researchers/query": {
-      "formula": "ceil(successful_result_count / 25)",
+      "formula": "3 * ceil(successful_result_count / 25)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "researcher_ids"
     },
     "/entity/v1/researchers/detail-by-id": {
-      "formula": "ceil(successful_record_count / 5)",
+      "formula": "3 * ceil(successful_record_count / 5)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "found"
     },
     "/v1/papers/query": {
-      "formula": "ceil(successful_result_count / 25)",
+      "formula": "3 * ceil(successful_result_count / 25)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "paper_ids"
     },
     "/entity/v1/papers/detail-by-id": {
-      "formula": "ceil(successful_record_count / 5)",
+      "formula": "3 * ceil(successful_record_count / 5)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "found"
     },
     "/v1/institutions/query": {
-      "formula": "ceil(successful_result_count / 25)",
+      "formula": "3 * ceil(successful_result_count / 25)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "institution_ids"
     },
     "/entity/v1/institutions/detail-by-id": {
-      "formula": "ceil(successful_record_count / 5)",
+      "formula": "3 * ceil(successful_record_count / 5)",
       "chargeOn": "2xx_with_non_empty_result",
       "resultPath": "found"
     },

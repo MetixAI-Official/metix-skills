@@ -240,7 +240,8 @@ no link from a researcher to a professional profile yet. Contact details are a
 people capability: `POST /v1/contact/unlock`, through `metix-people-search`,
 for profiles found there. Do not invent a contact route for researchers.
 
-API Credits are charged in the same result bands as company and job search:
-a query costs one Credit per 25 ids returned, a detail call one per 5 records
-found. `has_paper` costs nothing extra. Refusals, empty searches and ids not
-found are free. One id per request is the expensive way to walk a set; batch.
+API Credits are charged at 3x the company and job search rates: a query costs
+3 API Credits per 25 ids returned (`3 * ceil(ids / 25)`), and a detail call
+costs 3 API Credits per 5 records found (`3 * ceil(found / 5)`). `has_paper`
+costs nothing extra. Refusals, empty searches and ids not found are free. One
+id per request is the expensive way to walk a set; batch.
